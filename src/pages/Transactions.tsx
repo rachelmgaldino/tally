@@ -19,7 +19,8 @@ import { cashFlow, isCardPurchase, toMonth } from '../lib/cards'
 import { deleteEntries, useRefresh, useSeriesUpkeep } from '../lib/entries'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/Confirm'
-import { dayMonth, monthName, today, weekdayName } from '../lib/dates'
+import { dayMonth, monthName, shortDate, today, weekdayName } from '../lib/dates'
+import { asksPaidOn, paidPatch, showsPaidOn } from '../lib/paid'
 import { t } from '../lib/i18n'
 import { shiftSpan, spanAt, spanLabel, spanRange, type Span } from '../lib/periods'
 import { usePrefs } from '../lib/prefs'
@@ -61,7 +62,7 @@ export default function Transactions() {
   const navigate = useNavigate()
   const seriesMap = byId(useSeries().data)
   const { update } = useTransactionMutations()
-  const { open } = useTxForm()
+  const { open, askPaidOn } = useTxForm()
   const refresh = useRefresh()
   const toast = useToast()
   const confirmDelete = useConfirm()
@@ -220,6 +221,32 @@ export default function Transactions() {
     } catch (e) {
       toast(s.failed((e as Error).message))
     }
+  }
+
+  async function togglePaid(tx: Transaction) {
+    if (tx.paid) return update.mutate({ id: tx.id, patch: paidPatch(tx, false) })
+    const paidOn = asksPaidOn(tx) ? await askPaidOn(tx) : today()
+    if (paidOn) update.mutate({ id: tx.id, patch: paidPatch(tx, true, paidOn) })
+  }
+
+  async function bulkPaid() {
+    const pending = payable.filter((tx) => !tx.paid)
+    // One question for all of them; nothing to ask when they're all dated today.
+    if (pending.length === 0) return bulk(Promise.resolve(), s.markedPaid)
+    const asked = pending.some((tx) => asksPaidOn(tx))
+    // Worded as received only when all are income; offering their date only when they share one.
+    const question = {
+      kind: pending.every((tx) => tx.kind === 'income') ? 'income' as const : 'expense' as const,
+      date: pending.every((tx) => tx.date === pending[0].date) ? pending[0].date : today(),
+    }
+    const paidOn = asked ? await askPaidOn(question) : today()
+    if (!paidOn) return
+    bulk(transactionsTable.updateMany(pending.map((tx) => tx.id), { paid: true, paid_on: paidOn }), s.markedPaid)
+  }
+
+  function bulkPending() {
+    const paid = payable.filter((tx) => tx.paid)
+    bulk(transactionsTable.updateMany(paid.map((tx) => tx.id), { paid: false, paid_on: null }), s.markedPending)
   }
 
   async function bulkDelete() {
@@ -470,6 +497,7 @@ export default function Transactions() {
                         {series?.kind === 'fixed' && <Repeat2 size={15} className="fixed" aria-label={s.recurring} />}
                         {series?.installments && <span className="part">{tx.series_index}/{series.installments}</span>}
                         {tx.attachments.length > 0 && <Paperclip size={13} className="clip" aria-label={s.withAttachment} />}
+                        {showsPaidOn(tx) && <span className="part paid-on">{s.paidOnPill(shortDate(tx.paid_on!))}</span>}
                         <span className="sub">{sub}{tx.purchase_date && <> · {s.boughtOn(dayMonth(tx.purchase_date))}</>}{(tx.kind === 'expense' || tx.kind === 'income') && !tx.virtual && (card ?? account) && <> · {(card ?? account)!.name}</>}</span>
                       </div>
                       {(tx.kind === 'transfer' || tx.kind === 'payment' || tx.virtual) && <div className="tx-where">
@@ -500,7 +528,7 @@ export default function Transactions() {
                             e.stopPropagation()
                             if (selecting) return openRow()
                             if (tx.virtual) open({ kind: 'payment', cardId: tx.card_id!, invoiceMonth: tx.invoice_month! })
-                            else update.mutate({ id: tx.id, patch: { paid: !tx.paid } })
+                            else togglePaid(tx)
                           }}
                           disabled={tx.kind === 'payment'}
                         >
@@ -546,10 +574,10 @@ export default function Transactions() {
       {selecting && (
         <div className="bulk-bar" role="toolbar" aria-label={s.bulkActions}>
           <b>{picked.size === 0 ? s.tapEntries : s.selected(picked.size)}</b>
-          <button className="btn" disabled={payable.length === 0} onClick={() => bulk(transactionsTable.updateMany(payable.map((tx) => tx.id), { paid: true }), s.markedPaid)}>
+          <button className="btn" disabled={payable.length === 0} onClick={bulkPaid}>
             <ThumbsUp size={18} /> {s.paid}
           </button>
-          <button className="btn" disabled={payable.length === 0} onClick={() => bulk(transactionsTable.updateMany(payable.map((tx) => tx.id), { paid: false }), s.markedPending)}>
+          <button className="btn" disabled={payable.length === 0} onClick={bulkPending}>
             <Undo2 size={18} /> {s.pending}
           </button>
           <Popover

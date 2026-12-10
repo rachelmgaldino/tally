@@ -3,6 +3,7 @@ import { defaultCategories, type CategoryKey } from './defaults'
 import { language, t as strings } from './i18n'
 import { dueDate, invoiceFor, invoiceOf, shiftInvoice } from './cards'
 import { addMonths, currentMonth, monthStart, today, type Month } from './dates'
+import { stampsPaidOn } from './paid'
 import { defaultHorizon, seriesRows } from './series'
 import type { Card, NewTransaction, Period, Series, Transaction } from './types'
 
@@ -175,7 +176,7 @@ function seed(): Store {
   // Still to pay this month, so Próximos has something in it.
   rows.push({ ...base, description: s.dentist, amount_cents: 25000, date: on(m0, 28), paid: false, account_id: nu.id, category_id: cat('health') })
 
-  const transactions: Transaction[] = rows.map((r) => ({ id: id(), created_at: now(), ...r }))
+  const transactions: Transaction[] = rows.map((r) => ({ id: id(), created_at: now(), ...r, paid_on: r.paid && stampsPaidOn(r) ? r.date : null }))
 
   // Invoices that are already due were paid in full on the due date.
   for (const c of cards) {
@@ -187,7 +188,7 @@ function seed(): Store {
       if (total <= 0) continue
       transactions.push({
         ...base, id: id(), created_at: now(), kind: 'payment', description: s.billPayment, amount_cents: total,
-        date: due, account_id: c.payment_account_id, card_id: c.id, invoice_month: month,
+        date: due, paid_on: due, account_id: c.payment_account_id, card_id: c.id, invoice_month: month,
       })
     }
   }

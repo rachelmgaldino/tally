@@ -2,7 +2,8 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Copy, CreditCard, Paperclip,
 import { useRef, useState } from 'react'
 import { formatSize, openAttachment, removeAttachments, uploadAttachment } from '../lib/attachments'
 import { invoiceName } from '../lib/cards'
-import { longDate } from '../lib/dates'
+import { longDate, shortDate, today } from '../lib/dates'
+import { asksPaidOn, paidPatch, showsPaidOn } from '../lib/paid'
 import { t } from '../lib/i18n'
 import { deleteEntries, deleteFromHere, useRefresh } from '../lib/entries'
 import { currencyOf, formatMoney, symbol } from '../lib/money'
@@ -29,7 +30,7 @@ export function TransactionPanel({ tx, onClose, onNavigate }: { tx: Transaction;
   const cards = byId(useCards().data)
   const { data: allTxs = [] } = useTransactions()
   const { update } = useTransactionMutations()
-  const { open, ask } = useTxForm()
+  const { open, ask, askPaidOn } = useTxForm()
   const refresh = useRefresh()
   const toast = useToast()
   const confirmDelete = useConfirm()
@@ -55,7 +56,9 @@ export function TransactionPanel({ tx, onClose, onNavigate }: { tx: Transaction;
   const next = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : undefined
 
   async function togglePaid() {
-    await update.mutateAsync({ id: tx.id, patch: { paid: !tx.paid } })
+    const paidOn = tx.paid ? undefined : asksPaidOn(tx) ? await askPaidOn(tx) : today()
+    if (paidOn === null) return
+    await update.mutateAsync({ id: tx.id, patch: paidPatch(tx, !tx.paid, paidOn) })
     toast(tx.paid ? s.markedPending : tx.kind === 'transfer' ? s.markedDone : s.markedPaid)
   }
 
@@ -122,6 +125,7 @@ export function TransactionPanel({ tx, onClose, onNavigate }: { tx: Transaction;
               {(tx.kind === 'expense' || tx.kind === 'income') && !card && (
                 <span className={`ph-det-status ${tx.paid ? 'paid' : ''}`}>{tx.paid ? (tx.kind === 'income' ? s.received : s.paid) : s.pending}</span>
               )}
+              {showsPaidOn(tx) && <span className="paid-on">{t().entries.paidOnPill(shortDate(tx.paid_on!))}</span>}
             </div>
           </div>
         </div>
@@ -173,7 +177,7 @@ export function TransactionPanel({ tx, onClose, onNavigate }: { tx: Transaction;
               )}
             </>
           )}
-          <div className="detail"><span className="k">{s.date}</span><span>{longDate(tx.date)}</span></div>
+          <div className="detail"><span className="k">{s.date}</span><span className="row">{longDate(tx.date)}{showsPaidOn(tx) && <span className="paid-on desk-only">{t().entries.paidOnPill(shortDate(tx.paid_on!))}</span>}</span></div>
           {hasTags && (
             <div className="detail">
               <span className="k">{s.tags}</span>

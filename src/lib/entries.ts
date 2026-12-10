@@ -121,7 +121,9 @@ export async function applyToNext(before: Transaction, after: Transaction, all: 
     const offset = invoiceOffset(after, card)
     await inBatches(next, (t) => {
       const date = shiftDate(t.date, dayShift)
-      return transactionsTable.update(t.id, { ...patch, date, invoice_month: card ? shiftInvoice(invoiceFor(card, date), offset) : null })
+      // A paid date that was just the entry's own date moves with it; a card purchase has none.
+      const paid_on = card ? null : t.paid_on && t.paid_on === t.date ? date : t.paid_on ?? null
+      return transactionsTable.update(t.id, { ...patch, date, paid_on, invoice_month: card ? shiftInvoice(invoiceFor(card, date), offset) : null })
     })
     if (series && dayShift) await seriesTable.update(series.id, { start_date: shiftDate(series.start_date, dayShift) })
   } else if (Object.keys(patch).length) {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { accountBalance, balanceAsOf, endOfDayBalances, periodSummary, withoutPrevious } from './balances'
 import { addDays, addMonths, monthEnd, monthLabel, shortDate } from './dates'
 import { centsFromTyping, formatMoney, formatCents, formatSigned } from './money'
+import { asksPaidOn, countsFrom, defaultPaidOn, paidPatch, showsPaidOn } from './paid'
+import { seriesRows } from './series'
 import { matchAt, suggestions } from './suggest'
 import type { Account, Transaction } from './types'
 
@@ -170,6 +172,76 @@ describe('balances', () => {
     expect(s.sent).toBe(200000)
     expect(s.expenseAll).toBe(plain.expenseAll)
     expect(s.forecast).toBe(plain.forecast - 200000)
+  })
+})
+
+describe('paid on', () => {
+  const nu = acc('nu')
+  it('counts a bill paid early from the day it was paid', () => {
+    const on = '2026-10-20'
+    const early = [tx({ kind: 'expense', amount_cents: 5000, date: '2026-11-05', paid_on: on })]
+    expect(accountBalance(nu, early, undefined, on)).toEqual({ current: -5000, forecast: -5000 })
+    const days = endOfDayBalances([nu], early, ['2026-10-19', on, '2026-11-05'], on)
+    expect(days.get('2026-10-19')).toBe(0)
+    expect(days.get(on)).toBe(-5000)
+    expect(days.get('2026-11-05')).toBe(-5000)
+  })
+  it('counts a bill paid late only from the day it was paid', () => {
+    const on = '2026-10-20'
+    const late = [tx({ kind: 'expense', amount_cents: 5000, date: '2026-10-05', paid_on: '2026-10-15' })]
+    const days = endOfDayBalances([nu], late, ['2026-10-05', '2026-10-14', '2026-10-15'], on)
+    expect(days.get('2026-10-05')).toBe(0)
+    expect(days.get('2026-10-14')).toBe(0)
+    expect(days.get('2026-10-15')).toBe(-5000)
+    expect(accountBalance(nu, late, undefined, '2026-10-14').current).toBe(0)
+    expect(accountBalance(nu, late, undefined, on).current).toBe(-5000)
+  })
+  it('counts older entries without a paid date from their own date, as before', () => {
+    const old = [tx({ kind: 'expense', amount_cents: 5000, date: '2026-10-05' })]
+    expect(endOfDayBalances([nu], old, ['2026-10-04', '2026-10-05'], '2026-10-20')).toEqual(new Map([['2026-10-04', 0], ['2026-10-05', -5000]]))
+    expect(accountBalance(nu, old, undefined, '2026-10-05').current).toBe(-5000)
+  })
+  it('ignores a paid date left on a pending entry', () => {
+    const pending = [tx({ kind: 'expense', amount_cents: 5000, date: '2026-10-25', paid: false, paid_on: '2026-10-10' })]
+    expect(accountBalance(nu, pending, undefined, '2026-10-20').current).toBe(0)
+    expect(endOfDayBalances([nu], pending, ['2026-10-20', '2026-10-25'], '2026-10-20')).toEqual(new Map([['2026-10-20', 0], ['2026-10-25', -5000]]))
+    expect(countsFrom(pending[0])).toBe('2026-10-25')
+  })
+  it('stamps account expenses, income and bill payments, never transfers or card purchases', () => {
+    expect(paidPatch({ kind: 'expense', card_id: null }, true, '2026-10-20')).toEqual({ paid: true, paid_on: '2026-10-20' })
+    expect(paidPatch({ kind: 'income', card_id: null }, true, '2026-10-20')).toEqual({ paid: true, paid_on: '2026-10-20' })
+    expect(paidPatch({ kind: 'payment', card_id: 'card' }, true, '2026-10-20')).toEqual({ paid: true, paid_on: '2026-10-20' })
+    expect(paidPatch({ kind: 'transfer', card_id: null }, true, '2026-10-20')).toEqual({ paid: true, paid_on: null })
+    expect(paidPatch({ kind: 'expense', card_id: 'card' }, true, '2026-10-20')).toEqual({ paid: true, paid_on: null })
+    expect(paidPatch({ kind: 'expense', card_id: null }, false, '2026-10-20')).toEqual({ paid: false, paid_on: null })
+  })
+  it('defaults to the entry date, or today when that is still ahead', () => {
+    expect(defaultPaidOn('2026-10-05', '2026-10-20')).toBe('2026-10-05')
+    expect(defaultPaidOn('2026-10-20', '2026-10-20')).toBe('2026-10-20')
+    expect(defaultPaidOn('2026-11-05', '2026-10-20')).toBe('2026-10-20')
+  })
+  it('asks only when an account entry is not dated today', () => {
+    const on = '2026-10-20'
+    expect(asksPaidOn({ kind: 'expense', card_id: null, date: '2026-10-05' }, on)).toBe(true)
+    expect(asksPaidOn({ kind: 'income', card_id: null, date: '2026-11-05' }, on)).toBe(true)
+    expect(asksPaidOn({ kind: 'expense', card_id: null, date: on }, on)).toBe(false)
+    expect(asksPaidOn({ kind: 'transfer', card_id: null, date: '2026-10-05' }, on)).toBe(false)
+    expect(asksPaidOn({ kind: 'expense', card_id: 'card', date: '2026-10-05' }, on)).toBe(false)
+    expect(asksPaidOn({ kind: 'payment', card_id: 'card', date: '2026-10-05' }, on)).toBe(true)
+  })
+  it('shows "Pago em" only when paid on another day', () => {
+    expect(showsPaidOn({ paid: true, paid_on: '2026-10-15', date: '2026-10-05' })).toBe(true)
+    expect(showsPaidOn({ paid: true, paid_on: '2026-10-05', date: '2026-10-05' })).toBe(false)
+    expect(showsPaidOn({ paid: true, paid_on: null, date: '2026-10-05' })).toBe(false)
+    expect(showsPaidOn({ paid: false, paid_on: '2026-10-15', date: '2026-10-05' })).toBe(false)
+  })
+  it('gives repeating entries paid because their date passed their own date as paid date', () => {
+    const series = { id: 's', kind: 'fixed' as const, period: 'monthly' as const, start_date: '2020-01-05', installments: null }
+    const { id: _id, created_at: _c, ...template } = tx({ kind: 'expense', amount_cents: 1000, date: '2020-01-05', paid_on: '2020-01-07' })
+    const rows = seriesRows(template, series, 0, '2020-04-01', true)
+    expect(rows.map((r) => r.paid_on)).toEqual(['2020-01-07', '2020-02-05', '2020-03-05'])
+    expect(seriesRows({ ...template, paid: false, paid_on: null }, series, 0, '2020-04-01', false).map((r) => r.paid_on)).toEqual([null, null, null])
+    expect(seriesRows({ ...template, card_id: 'card', account_id: null }, series, 0, '2020-04-01', true).map((r) => r.paid_on)).toEqual([null, null, null])
   })
 })
 

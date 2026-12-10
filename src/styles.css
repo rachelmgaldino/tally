@@ -813,6 +813,7 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
   .form-group .f-src { order: 3; }
   .form-group .f-date { order: 4; }
   .form-group .f-paid { order: 5; display: flex; }
+  .form-group .f-paid-on { order: 5; }
   .form-group .f-paid .toggle { flex-direction: row-reverse; justify-content: space-between; width: 100%; }
   /* "Entra na fatura de" is one more row of the card: icon, label over the month, chevron. */
   .form-group .invoice-banner { order: 6; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; align-items: center; background: none; border: 0; border-top: 1.5px dashed var(--line); border-radius: 0; padding: 10px 0; }
@@ -1026,6 +1027,11 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
 .confirm-box p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
 .confirm-foot { display: flex; gap: 10px; margin-top: 22px; }
 .confirm-foot .btn { flex: 1; }
+/* "Você pagou hoje?" popup and the "Pago em" pill */
+.paid-on-icon { background: var(--green); }
+.paid-on-field { margin-top: 16px; text-align: left; }
+.paid-on { display: inline-block; font-size: 12px; font-weight: 800; border: var(--border); border-radius: 999px; padding: 0 7px; background: var(--green); color: var(--ink); white-space: nowrap; }
+.tx-desc .part.paid-on { background: var(--green); }
 .btn-danger { background: var(--pink); box-shadow: var(--shadow); }
 .btn-danger:hover:not(:disabled) { background: var(--rose); }
 .btn-danger:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shade); }
@@ -1142,7 +1148,7 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
   .filter-bar > .picker > button.on, .option-icons button.on > span, .tabs button.on, .fil.on, .pick.on, .day-chip.on, .tx-page .icon-btn.on,
   .status-current, .welcome, .chip, .tx-row.selected) { --tone: var(--yellow); }
 :root[data-theme='dark'] :is(.btn-soft, .btn-ghost-green, .chip-kind.income, .kind-tabs button.on.income, .status-paid, .inv-paid, .ph-inv-done,
-  .drawer-actions .pay-act, .ph-det-status.paid) { --tone: var(--green); }
+  .drawer-actions .pay-act, .ph-det-status.paid, .paid-on, .tx-desc .part.paid-on) { --tone: var(--green); }
 :root[data-theme='dark'] :is(.btn-pink, .btn-danger, .chip-kind.expense, .chip-kind.payment, .kind-tabs button.on.expense, .overdue, .ph-alert,
   .status-late, .tile.pink, .mini-btn) { --tone: var(--pink); }
 :root[data-theme='dark'] :is(.btn-blue, .segmented button.on, .chip-kind.transfer, .kind-tabs button.on.transfer, .status-future, .form-section.repeat) { --tone: var(--blue); }
@@ -1158,7 +1164,7 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
   .status-current, .welcome, .btn-soft, .btn-ghost-green, .chip-kind, .kind-tabs button.on, .status-paid, .inv-paid, .ph-inv-done,
   .drawer-actions .pay-act, .ph-det-status.paid, .btn-pink, .btn-danger, .overdue, .ph-alert, .status-late, .tile, .mini-btn, .btn-blue, .btn-lav,
   .segmented button.on, .status-future, .form-section.repeat, .status-closed, .series-nav, .tx-desc .part, .summary-card, .sum-pill, .demo-banner,
-  .invoice-banner, .invoice-head, .paid-btn.invoice, .chip, .tx-row.selected) {
+  .invoice-banner, .invoice-head, .paid-btn.invoice, .chip, .tx-row.selected, .paid-on) {
   --ink: #3a3358;
   --muted: #5b5179;
   --faint: #6f6690;

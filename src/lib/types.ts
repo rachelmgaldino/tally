@@ -34,6 +34,8 @@ export interface Transaction {
   /** ISO date, YYYY-MM-DD, no time zone. */
   date: string
   paid: boolean
+  /** The day it was paid or received. Null on older entries, pending ones, transfers and card purchases, which count from `date`. */
+  paid_on?: string | null
   /** Null for card purchases, which have card_id instead. */
   account_id: string | null
   to_account_id: string | null
