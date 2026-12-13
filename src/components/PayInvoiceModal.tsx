@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { formatSize, MAX_ATTACHMENT_BYTES } from '../lib/attachments'
 import { invoiceName, invoiceOf } from '../lib/cards'
 import { today } from '../lib/dates'
+import { defaultPaidOn } from '../lib/paid'
 import { t } from '../lib/i18n'
 import { createEntry, deleteEntries, updateEntry, useRefresh } from '../lib/entries'
 import { useAccounts, useCards, useTransactions } from '../lib/queries'
@@ -37,6 +38,9 @@ export function PayInvoiceModal({
   const [amount, setAmount] = useState(editing?.amount_cents ?? invoice?.remaining ?? 0)
   const [date, setDate] = useState(editing?.date ?? today())
   const [accountId, setAccountId] = useState<string | null>(editing?.account_id ?? card?.payment_account_id ?? active[0]?.id ?? null)
+  // The payment's date is the day it was paid, unless Rachel sets another; an edit that leaves the date alone keeps what was saved.
+  const [paidOnPick, setPaidOnPick] = useState<string | null>(null)
+  const paidOn = paidOnPick ?? (editing && date === editing.date ? editing.paid_on ?? '' : defaultPaidOn(date || today()))
   const [tagIds, setTagIds] = useState<string[]>(editing?.tag_ids ?? [])
   const [kept, setKept] = useState<Attachment[]>(editing?.attachments ?? [])
   const [files, setFiles] = useState<File[]>([])
@@ -57,6 +61,7 @@ export function PayInvoiceModal({
       amount_cents: amount,
       date,
       paid: true,
+      paid_on: paidOn || null,
       account_id: accountId,
       to_account_id: null,
       card_id: cardId,
@@ -111,6 +116,11 @@ export function PayInvoiceModal({
             <label htmlFor="pay-date">{s.date}</label>
             <input id="pay-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
+        </div>
+        <div className="field">
+          <label htmlFor="pay-paid-on">{s.paidOnLabel(false)}</label>
+          <input id="pay-paid-on" className="input" type="date" value={paidOn} max={today()}
+            onChange={(e) => setPaidOnPick(e.target.value > today() ? today() : e.target.value)} />
         </div>
         <div className="field">
           <label>{s.account}</label>

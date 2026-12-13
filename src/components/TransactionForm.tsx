@@ -18,6 +18,7 @@ import { useConfirm } from './Confirm'
 import { useTxForm } from './TxFormContext'
 import { caretToEnd, Modal, MoneyInput, Segmented, Toggle } from './ui'
 import { tone } from '../lib/theme'
+import { defaultPaidOn } from '../lib/paid'
 import { fold, type Suggestion } from '../lib/suggest'
 import { DescriptionField } from './DescriptionField'
 
@@ -73,6 +74,14 @@ export function TransactionForm({
     setDate(d)
     if (!paidTouched && d) setPaid(d <= today())
   }
+  // The day it was paid: a new entry on its own date (today if that's later), a pending one
+  // paid now today; a saved paid entry keeps what it had, until Rachel picks another day.
+  const [paidOnPick, setPaidOnPick] = useState<string | null>(null)
+  const paidOn = paidOnPick ?? (!editing ? defaultPaidOn(date || today())
+    : !editing.paid ? today()
+    // Paid on its own date: moving the date moves the paid day with it.
+    : editing.paid_on && editing.paid_on === editing.date ? defaultPaidOn(date || today())
+    : editing.paid_on ?? null)
   // Account or, for expenses and income, a card.
   const [accountId, setAccountId] = useState<string | null>(source?.account_id ?? source?.card_id ?? defaultAccountId ?? active[0]?.id ?? null)
   const card = kind === 'transfer' ? undefined : cards.find((c) => c.id === accountId)
@@ -146,6 +155,7 @@ export function TransactionForm({
       amount_cents: amount,
       date,
       paid: card ? true : paid,
+      paid_on: paid && !card && kind !== 'transfer' ? paidOn || null : null,
       account_id: card ? null : accountId,
       to_account_id: kind === 'transfer' ? toAccountId : null,
       to_amount_cents: crossing ? toAmount : null,
@@ -187,6 +197,7 @@ export function TransactionForm({
         setTouched({ category: false, source: false })
         setAmount(0)
         setToAmount(0)
+        setPaidOnPick(null)
         setNotes('')
         setFiles([])
         setShow((v) => ({ ...v, repeat: false, notes: false, files: false }))
@@ -339,6 +350,18 @@ export function TransactionForm({
             <span className="phone-only">{kind === 'income' ? s.receivedPhone : kind === 'transfer' ? s.donePhone : s.paidPhone}</span>
           </span>
         } /></div>}
+        {!card && kind !== 'transfer' && paid && date && (
+          <div className="field f-paid-on">
+            <label htmlFor="paid-on">{s.paidToday(kind === 'income')}</label>
+            <div className="f-date-in">
+              <button type="button" className={`day-chip ${paidOn === today() ? 'on' : ''}`} onClick={() => setPaidOnPick(today())}>{s.yesToday}</button>
+              <span className={`date-pick ${paidOn && paidOn !== today() ? 'on' : ''}`}>
+                <span className="date-face phone-only" aria-hidden="true">{paidOn && paidOn !== today() ? `${s.noOn} ${dayMonth(paidOn)}` : s.noOtherDay}</span>
+                <input id="paid-on" className="input" type="date" value={paidOn ?? ''} max={today()} aria-label={s.paidOnLabel(kind === 'income')} onChange={(e) => setPaidOnPick(e.target.value > today() ? today() : e.target.value)} />
+              </span>
+            </div>
+          </div>
+        )}
         {kind !== 'transfer' && (
           <>
             <div className="grid-2" style={{ gap: 10 }}>

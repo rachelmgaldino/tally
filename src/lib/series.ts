@@ -1,5 +1,6 @@
 import { addMonths, currentMonth, monthEnd, today } from './dates'
 import { t } from './i18n'
+import { stampsPaidOn } from './paid'
 import type { NewTransaction, Period, Series, Transaction } from './types'
 
 interface PeriodInfo {
@@ -99,12 +100,15 @@ export function seriesRows(
   for (let k = from; k < count && out.length < limit; k++) {
     const date = samePurchase ? series.start_date : occurrenceDate(series.start_date, series.period, k)
     if (!series.installments && date >= until) break
+    const paid = template.card_id ? true : paidFor(date, firstPaid, k === 0)
     out.push({
       ...template,
       date,
       amount_cents: amounts ? amounts[k] : template.amount_cents,
       // Card purchases are settled by paying the invoice, so they never show as pending.
-      paid: template.card_id ? true : paidFor(date, firstPaid, k === 0),
+      paid,
+      // Only the first entry was paid by hand; later ones paid because their date passed were paid on it.
+      paid_on: paid && stampsPaidOn(template) ? (k === 0 ? template.paid_on ?? null : date) : null,
       series_id: series.id,
       series_index: k + 1,
       attachments: k === 0 ? template.attachments : [],

@@ -1,4 +1,5 @@
 import { addDays, today } from './dates'
+import { countsFrom } from './paid'
 import type { Account, Transaction } from './types'
 
 /**
@@ -34,7 +35,9 @@ export interface AccountBalance {
 /**
  * Something marked done can still be dated later (older fixed transfers were
  * saved as done a year ahead), so the current balance also leaves out anything
- * dated after `on`. A pending transfer only counts in the forecast.
+ * dated after `on`. An entry with a paid_on counts from that day instead,
+ * so one paid early counts now and one paid late only once it was paid.
+ * A pending transfer only counts in the forecast.
  */
 export function accountBalance(account: Account, txs: Transaction[], until?: string, on = today()): AccountBalance {
   let current = account.initial_balance_cents
@@ -44,7 +47,7 @@ export function accountBalance(account: Account, txs: Transaction[], until?: str
     const d = effectOn(tx, account.id)
     if (d === 0) continue
     forecast += d
-    if (tx.paid && tx.date <= on) current += d
+    if (tx.paid && countsFrom(tx) <= on) current += d
   }
   return { current, forecast }
 }
@@ -138,7 +141,8 @@ export function periodSummary(
 
 /**
  * Balance of a set of accounts at the end of each of `dates`. Up to today it
- * counts only what is paid or done, so it matches the bank. After today it is
+ * counts only what is paid or done, from the day it was paid (paid_on, else
+ * its date), so it matches the bank. After today it is
  * a forecast: everything not paid yet counts too, including bills already
  * overdue, which land on the first day after today rather than on the past.
  */
@@ -148,7 +152,7 @@ export function endOfDayBalances(accounts: Account[], txs: Transaction[], dates:
   const out = new Map<string, number>()
   for (const date of dates) {
     const forecast = date > on
-    out.set(date, txs.reduce((s, tx) => (tx.date <= date && (tx.paid || forecast) ? s + effectOnSet(tx, ids) : s), base))
+    out.set(date, txs.reduce((s, tx) => ((tx.paid ? countsFrom(tx) <= date : forecast && tx.date <= date) ? s + effectOnSet(tx, ids) : s), base))
   }
   return out
 }

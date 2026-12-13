@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
 import type { Transaction, TxKind } from '../lib/types'
+import { PaidOnPrompt, type PaidOnQuestion } from './PaidOnPrompt'
 import { PromptCard, type PromptConfig } from './Prompt'
 import { PayInvoiceModal } from './PayInvoiceModal'
 import { TransactionForm } from './TransactionForm'
@@ -22,9 +23,11 @@ interface Ctx {
   open: (state: FormState) => void
   /** Show a question card in the corner; it stays up after the form closes. */
   ask: (prompt: PromptConfig) => void
+  /** "Você pagou hoje?" before marking something not dated today as paid: the day it was paid, or null if cancelled. */
+  askPaidOn: (question: PaidOnQuestion) => Promise<string | null>
 }
 
-const TxFormContext = createContext<Ctx>({ open: () => {}, ask: () => {} })
+const TxFormContext = createContext<Ctx>({ open: () => {}, ask: () => {}, askPaidOn: async () => null })
 
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null
@@ -37,6 +40,18 @@ export function TxFormProvider({ children }: { children: ReactNode }) {
   const open = useCallback((s: FormState) => setState(s), [])
   const ask = useCallback((p: PromptConfig) => setPrompt(p), [])
   const closePrompt = useCallback(() => setPrompt(null), [])
+  const [paidOnQuestion, setPaidOnQuestion] = useState<PaidOnQuestion | null>(null)
+  const paidOnResolver = useRef<((paidOn: string | null) => void) | undefined>(undefined)
+  const askPaidOn = useCallback((question: PaidOnQuestion) => {
+    paidOnResolver.current?.(null)
+    setPaidOnQuestion(question)
+    return new Promise<string | null>((resolve) => { paidOnResolver.current = resolve })
+  }, [])
+  const answerPaidOn = useCallback((paidOn: string | null) => {
+    paidOnResolver.current?.(paidOn)
+    paidOnResolver.current = undefined
+    setPaidOnQuestion(null)
+  }, [])
 
   // Organizze's shortcuts: D = despesa, R = receita, T = transferência (E, I, T in English).
   useEffect(() => {
@@ -56,7 +71,7 @@ export function TxFormProvider({ children }: { children: ReactNode }) {
   }, [state])
 
   return (
-    <TxFormContext.Provider value={{ open, ask }}>
+    <TxFormContext.Provider value={{ open, ask, askPaidOn }}>
       {children}
       {state?.kind === 'payment' && (
         <PayInvoiceModal
@@ -80,6 +95,7 @@ export function TxFormProvider({ children }: { children: ReactNode }) {
         />
       )}
       {prompt && <PromptCard prompt={prompt} onClose={closePrompt} />}
+      {paidOnQuestion && <PaidOnPrompt question={paidOnQuestion} onAnswer={answerPaidOn} />}
     </TxFormContext.Provider>
   )
 }

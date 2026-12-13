@@ -15,6 +15,7 @@ import { convert, useRates } from '../lib/rates'
 import { CurrencyTag } from '../components/Selects'
 import { byId, useAccounts, useCards, useCategories, useTransactionMutations, useTransactions } from '../lib/queries'
 import type { Transaction } from '../lib/types'
+import { asksPaidOn, paidPatch } from '../lib/paid'
 import { tone } from '../lib/theme'
 
 function greeting() {
@@ -34,7 +35,7 @@ export default function Overview({ name }: { name: string }) {
   // Until the data arrives the lists are empty, which would look like a brand-new user.
   const loaded = accountsLoaded && txsLoaded && cardsLoaded
   const cards = allCards.filter((c) => !c.archived)
-  const { open } = useTxForm()
+  const { open, askPaidOn } = useTxForm()
   const { update } = useTransactionMutations()
   const navigate = useNavigate()
   const [hidden, setHidden] = useState(() => {
@@ -140,9 +141,10 @@ export default function Overview({ name }: { name: string }) {
     if (card) return s.cardInvoice(card.name, monthName(toMonth(tx.invoice_month!)))
     return tx.description || (tx.category_id ? categoryMap.get(tx.category_id)?.name : '') || text().common.noDescription
   }
-  const settle = (tx: Transaction) => {
-    if (tx.virtual && tx.card_id) open({ kind: 'payment', cardId: tx.card_id, invoiceMonth: tx.invoice_month! })
-    else update.mutate({ id: tx.id, patch: { paid: true } })
+  const settle = async (tx: Transaction) => {
+    if (tx.virtual && tx.card_id) return open({ kind: 'payment', cardId: tx.card_id, invoiceMonth: tx.invoice_month! })
+    const paidOn = asksPaidOn(tx) ? await askPaidOn(tx) : today()
+    if (paidOn) update.mutate({ id: tx.id, patch: paidPatch(tx, true, paidOn) })
   }
   // A card bill opens its invoice; anything else opens the entry's details.
   const show = (tx: Transaction) => {
