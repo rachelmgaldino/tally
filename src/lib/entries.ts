@@ -5,7 +5,7 @@ import { removeAttachments, uploadAttachment } from './attachments'
 import { invoiceFor, monthsBetween, shiftInvoice } from './cards'
 import { useCards, useSeries, useTransactions } from './queries'
 import { defaultHorizon, occurrenceDate, seriesChanges, seriesRows, shiftDate, splitInstallments } from './series'
-import type { Card, NewTransaction, Period, Series, SeriesKind, Transaction } from './types'
+import type { Card, NewSeries, NewTransaction, Period, Series, SeriesKind, Transaction } from './types'
 
 // Saving, repeating and deleting lançamentos. These touch several rows (and
 // files) at once, so they live here rather than in the plain table mutations.
@@ -50,15 +50,17 @@ async function attach(tx: Transaction, files: File[]): Promise<Transaction> {
   return transactionsTable.update(tx.id, { attachments: [...tx.attachments, ...added] })
 }
 
+const seriesFields = (row: NewTransaction, repeat: RepeatOptions): NewSeries => ({
+  kind: repeat.kind,
+  period: repeat.period,
+  start_date: row.date,
+  installments: repeat.kind === 'installment' ? repeat.installments : null,
+  generated_count: 0,
+  ended: false,
+})
+
 async function newSeries(row: NewTransaction, repeat: RepeatOptions): Promise<Series> {
-  const [series] = await seriesTable.insert([{
-    kind: repeat.kind,
-    period: repeat.period,
-    start_date: row.date,
-    installments: repeat.kind === 'installment' ? repeat.installments : null,
-    generated_count: 0,
-    ended: false,
-  }])
+  const [series] = await seriesTable.insert([seriesFields(row, repeat)])
   return series
 }
 
@@ -78,6 +80,49 @@ export async function createEntry(row: NewTransaction, repeat: RepeatOptions | n
   const created = await transactionsTable.insert(rows)
   await seriesTable.update(series.id, { generated_count: rows.length })
   return attach(created.find((t) => t.series_index === 1) ?? created[0], files)
+}
+
+export interface NewEntry {
+  row: NewTransaction
+  repeat: RepeatOptions | null
+  files: File[]
+}
+
+const withId = <T extends object>(row: T) => ({ id: crypto.randomUUID() as string, ...row })
+
+/** The exact rows an entry saves, and its series when it repeats. */
+export function planEntry({ row, repeat }: NewEntry, cards: Card[]) {
+  if (!repeat) return { series: null, rows: [withId(row)] }
+  const series = withId(seriesFields(row, repeat))
+  const rows = alignInvoices(row, seriesRows(row, series, 0, horizonFor(row.date), row.paid), cards, repeat.kind === 'installment')
+  return { series: { ...series, generated_count: rows.length }, rows: rows.map(withId) }
+}
+
+/** Saves all the entries or none, then their files. Returns the entries whose files didn't upload: those are saved too. */
+export async function createEntries(entries: NewEntry[], cards: Card[]): Promise<NewEntry[]> {
+  const plans = entries.map((e) => planEntry(e, cards))
+  const series = plans.flatMap((p) => p.series ?? [])
+  const rows = plans.flatMap((p) => p.rows)
+  let created: Transaction[]
+  try {
+    if (series.length) await seriesTable.insert(series)
+    created = await transactionsTable.insert(rows)
+  } catch (e) {
+    // When only the reply was lost, the rows are saved: remove them, and keep the series of any that stay.
+    await transactionsTable.removeMany(rows.map((r) => r.id))
+      .then(() => seriesTable.removeMany(series.map((s) => s.id)))
+      .catch(() => {})
+    throw e
+  }
+  const failed: NewEntry[] = []
+  for (const [i, entry] of entries.entries()) {
+    try {
+      await attach(created.find((t) => t.id === plans[i].rows[0].id)!, entry.files)
+    } catch {
+      failed.push(entry)
+    }
+  }
+  return failed
 }
 
 /** "Repetir" on an existing single entry: it becomes the first of a new series. */

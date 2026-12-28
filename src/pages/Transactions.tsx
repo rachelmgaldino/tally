@@ -369,6 +369,9 @@ export default function Transactions() {
                     {label} <span className="kbd">{key}</span>
                   </button>
                 ))}
+                <button onClick={() => { close(); navigate('/lancamentos/varios') }}>
+                  {t().several.title} <span className="kbd">{s.keys.several}</span>
+                </button>
               </>
             )}
           </Popover>

@@ -108,13 +108,14 @@ function RowMenu({ items }: { items: MenuItem[] }) {
   )
 }
 
-function CategoryModal({
-  kind, initial, parents, onClose,
+export function CategoryModal({
+  kind, initial, parents, onClose, onCreated,
 }: {
   kind: CategoryKind
   initial: Editing
   parents: Category[]
   onClose: () => void
+  onCreated?: (id: string) => void
 }) {
   const s = t().settings.categories
   const cm = t().common
@@ -136,7 +137,10 @@ function CategoryModal({
       : { kind, name: name.trim(), icon: parent?.icon ?? 'more', color: parent?.color ?? '#a8a8a8', parent_id: parentId }
     try {
       if (existing) await update.mutateAsync({ id: existing.id, patch: row })
-      else await insert.mutateAsync([{ ...row, archived: false }])
+      else {
+        const [created] = await insert.mutateAsync([{ ...row, archived: false }])
+        onCreated?.(created.id)
+      }
       toast(existing ? s.updated : s.created)
       onClose()
     } catch (e) {

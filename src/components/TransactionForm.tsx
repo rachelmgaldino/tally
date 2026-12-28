@@ -1,13 +1,14 @@
 import { ArrowRight, Calendar, Check, ChevronDown, ChevronRight, CircleCheck, CopyPlus, CreditCard, Info, MessageSquare, Paperclip, Plus, Repeat2, Tag as TagIcon, Trash2, Wallet, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { formatSize, MAX_ATTACHMENT_BYTES } from '../lib/attachments'
-import { invoiceFor, invoiceName, monthsBetween, shiftInvoice, toMonth } from '../lib/cards'
+import { INVOICE_SHIFTS, invoiceFor, invoiceName, monthsBetween, shiftInvoice, toMonth } from '../lib/cards'
 import { dayMonth, monthTitle, today } from '../lib/dates'
+import { draftDetails, draftProblem, draftRow, type Draft } from '../lib/draft'
 import { t } from '../lib/i18n'
 import { applyToNext, convertEntry, createEntry, deleteEntries, deleteFromHere, updateEntry, useRefresh, type RepeatOptions } from '../lib/entries'
-import { centsFromTyping, currencyOf, formatMoney, formatCents, symbol } from '../lib/money'
+import { centsFromTyping, formatMoney, formatCents, symbol } from '../lib/money'
 import { byId, useAccounts, useCards, useCategories, useSeries, useTransactions } from '../lib/queries'
-import { PERIOD_ORDER, PERIODS, seriesChanges, splitInstallments } from '../lib/series'
+import { INSTALLMENT_COUNTS, PERIOD_ORDER, PERIODS, seriesChanges, splitInstallments } from '../lib/series'
 import type { Attachment, NewTransaction, Period, SeriesKind, Transaction, TxKind } from '../lib/types'
 import { AccountAvatar, AccountIcon, CategoryAvatar } from './Avatars'
 import { Popover } from './Picker'
@@ -24,16 +25,11 @@ import { DescriptionField } from './DescriptionField'
 
 export type FormKind = Exclude<TxKind, 'payment'>
 
-/** The invoices offered in "Entra na fatura de": two before the date's own, up to two years after. */
-const INVOICE_SHIFTS = Array.from({ length: 27 }, (_, i) => i - 2)
-
 function yesterday(): string {
   const d = new Date(`${today()}T12:00:00`)
   d.setDate(d.getDate() - 1)
   return d.toISOString().slice(0, 10)
 }
-
-const INSTALLMENT_COUNTS = Array.from({ length: 71 }, (_, i) => i + 2)
 
 export function TransactionForm({
   kind, editing, copyOf, defaultAccountId, startRepeat, onClose, onKind,
@@ -84,22 +80,13 @@ export function TransactionForm({
     : editing.paid_on ?? null)
   // Account or, for expenses and income, a card.
   const [accountId, setAccountId] = useState<string | null>(source?.account_id ?? source?.card_id ?? defaultAccountId ?? active[0]?.id ?? null)
-  const card = kind === 'transfer' ? undefined : cards.find((c) => c.id === accountId)
   const usableCards = cards.filter((c) => !c.archived || c.id === source?.card_id)
   // "Fatura de …": months away from the invoice the date falls into.
   const [invoiceShift, setInvoiceShift] = useState(() => {
     const c = cards.find((x) => x.id === source?.card_id)
     return c && source?.invoice_month ? monthsBetween(invoiceFor(c, source.date), source.invoice_month) : 0
   })
-  const invoice = card ? shiftInvoice(invoiceFor(card, date || today()), invoiceShift) : null
   const [toAccountId, setToAccountId] = useState<string | null>(source?.to_account_id ?? null)
-  const fromAccount = active.find((a) => a.id === accountId)
-  const toAccount = kind === 'transfer' ? active.find((a) => a.id === toAccountId) : undefined
-  // The amount is in the currency of the account or card it comes from.
-  const currency = currencyOf(card ?? fromAccount)
-  const toCurrency = currencyOf(toAccount)
-  // Between currencies a transfer keeps both sides: what left and what actually landed.
-  const crossing = !!fromAccount && !!toAccount && currency !== toCurrency
   const [categoryId, setCategoryId] = useState<string | null>(source?.category_id ?? null)
   const [notes, setNotes] = useState(source?.notes ?? '')
   // Picking a past description copies its category and account or card, except
@@ -131,6 +118,12 @@ export function TransactionForm({
 
   const titleIndex = editing ? 1 : 0
   const repeat: RepeatOptions | null = show.repeat && !inSeries ? { kind: repeatKind, period, installments } : null
+  const draft: Draft = {
+    kind, description, amount, toAmount, date, paid, paidOn, accountId, toAccountId, invoiceShift, categoryId,
+    notes: show.notes ? notes : '', tagIds: show.tags ? tagIds : [], repeat,
+  }
+  const details = draftDetails(draft, active, cards)
+  const { card, fromAccount, toAccount, currency, toCurrency, crossing, invoice } = details
   const formRef = useRef<HTMLFormElement>(null)
   const toggle = (k: keyof typeof show) => {
     const opening = !show[k]
@@ -140,39 +133,17 @@ export function TransactionForm({
   }
 
   function validate(): NewTransaction | null {
-    if (amount <= 0) return fail(s.enterAmount)
-    if (!date) return fail(s.enterDate)
-    if (!accountId) return fail(kind === 'transfer' ? s.pickFromAccount : s.pickAccount)
-    if (kind === 'transfer') {
-      if (!toAccountId) return fail(s.pickToAccount)
-      if (toAccountId === accountId) return fail(s.pickTwoAccounts)
-      if (crossing && toAmount <= 0) return fail(s.enterLanded)
+    const problem = draftProblem(draft, details)
+    if (problem) {
+      setError(s[problem])
+      return null
     }
-    if (repeat?.kind === 'installment' && amount < installments) return fail(s.tooManyInstallments)
     return {
-      kind,
-      description: description.trim(),
-      amount_cents: amount,
-      date,
-      paid: card ? true : paid,
-      paid_on: paid && !card && kind !== 'transfer' ? paidOn || null : null,
-      account_id: card ? null : accountId,
-      to_account_id: kind === 'transfer' ? toAccountId : null,
-      to_amount_cents: crossing ? toAmount : null,
-      card_id: card?.id ?? null,
-      invoice_month: invoice,
-      category_id: kind === 'transfer' ? null : categoryId,
-      notes: show.notes ? notes.trim() || null : null,
+      ...draftRow(draft, details),
       series_id: editing?.series_id ?? null,
       series_index: editing?.series_index ?? null,
-      tag_ids: show.tags ? tagIds : [],
       attachments: show.files ? kept : [],
     }
-  }
-
-  function fail(msg: string): null {
-    setError(msg)
-    return null
   }
 
   async function save(again: boolean) {
@@ -309,12 +280,12 @@ export function TransactionForm({
               <div className="fx-box toned" style={tone('var(--blue)')}>
                 <div className="fx-row">
                   <div className="field">
-                    <label htmlFor="fx-from">{s.leftFrom(fromAccount.name)}</label>
+                    <label htmlFor="fx-from">{s.leftFrom(fromAccount!.name)}</label>
                     <MoneyInput id="fx-from" value={amount} onChange={setAmount} prefix={symbol(currency)} />
                   </div>
                   <span className="fx-arrow" aria-hidden="true"><ArrowRight size={18} /></span>
                   <div className="field">
-                    <label htmlFor="fx-to">{s.landedIn(toAccount.name)}</label>
+                    <label htmlFor="fx-to">{s.landedIn(toAccount!.name)}</label>
                     <MoneyInput id="fx-to" value={toAmount} onChange={setToAmount} prefix={symbol(toCurrency)} />
                   </div>
                 </div>

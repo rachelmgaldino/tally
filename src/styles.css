@@ -72,9 +72,9 @@ a { color: var(--ink); }
 .side .new-entry:hover { background: #f2d077; }
 .side .new-entry:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shade); }
 /* The sidebar scrolls on short screens, so the menu stays inside its width. */
-.side .new-entry-menu .kinds-menu { left: auto; right: 0; min-width: 0; width: 200px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 12px 30px rgb(0 0 0 / 18%); }
-.side .kinds-menu button { min-height: 42px; border: 1.5px solid var(--edge); }
-.side .kinds-menu button:hover { filter: brightness(0.97); background: var(--tone); }
+.side .new-entry-menu .kinds-menu { left: auto; right: 0; min-width: 0; width: 214px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 12px 30px rgb(0 0 0 / 18%); }
+:is(.side, .sv-card) .kinds-menu button { min-height: 42px; border: 1.5px solid var(--edge); }
+:is(.side, .sv-card) .kinds-menu button:hover { filter: brightness(0.97); background: var(--tone); }
 .side .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .side .brand span { font-family: var(--display); font-size: 30px; font-weight: 600; }
 .side nav { display: flex; flex-direction: column; gap: 4px; }
@@ -1338,3 +1338,100 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
   .form-group .ac-filled .input { border-radius: 8px; padding: 0 8px; margin-left: -8px; }
   :root[data-theme='dark'] .form-group .ac-filled .input { background: color-mix(in srgb, var(--yellow) 14%, var(--card)); }
 }
+
+/* Adicionar vários: every cell is a field; a complete line (.done) shows them as plain text until one is clicked */
+.sv-head { display: flex; align-items: center; gap: 14px; }
+.sv-head h1 { font-size: 36px; line-height: 1.1; }
+.sv-head p { margin: 4px 0 0; color: var(--muted); }
+/* On a narrow window the page scrolls sideways, not the card: a scrolling card would cut its dropdowns off. */
+.sv-card { min-width: 940px; padding-bottom: 6px; }
+.sv-card table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.sv-card :is(th, td) { padding: 9px 8px; border-top: 1.5px dashed var(--line); text-align: left; vertical-align: middle; font-weight: 700; }
+.sv-card tr > :first-child { padding-left: 18px; }
+.sv-card tr > :last-child { padding-right: 12px; }
+.sv-card thead th { width: 12.5%; padding-top: 14px; border-top: 0; font-size: 13px; font-weight: 800; color: var(--muted); }
+.sv-card thead th:nth-child(1) { width: 20.5%; }
+.sv-card thead th:nth-child(3) { width: 16%; }
+.sv-card thead th:nth-child(4) { width: 9.5%; }
+.sv-card thead th:nth-child(5) { width: 11%; }
+.sv-card thead th:nth-child(6) { width: 13%; }
+.sv-card thead th:nth-child(7) { width: 5%; }
+
+.sv-card .input { min-height: 40px; height: 40px; padding: 0 9px; gap: 7px; border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--field); color: var(--muted); }
+.sv-card input::placeholder { color: var(--muted); opacity: 1; }
+.sv-card .filled .input { background: var(--card); color: var(--ink); }
+.sv-card .done .input { padding: 0; border-color: transparent; background: none; color: inherit; font-weight: 800; }
+.sv-card .done .input:hover:not(:focus-within) { background: var(--hover); }
+.sv-card .input:focus-within, .sv-card .picker:has(> .picker-pop) > .input { padding: 0 9px; border: var(--border); background: var(--card); color: var(--ink); box-shadow: 0 0 0 3px var(--yellow); }
+.sv-card .picker > .input > .cur-code { display: none; } /* no room, and the amount already shows the currency */
+.sv-card .picker > .input > svg { flex: none; margin-left: auto; }
+.sv-card .done .picker:not(:focus-within):not(:has(> .picker-pop)) > .input > svg { display: none; }
+
+/* The small line under a cell's text, only while the cell reads as text. */
+.sv-cell { position: relative; flex: 1; min-width: 0; }
+.sv-cell > :is(small, .sv-note) { display: none; position: absolute; left: 0; bottom: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--muted); }
+.sv-cell > small { pointer-events: none; }
+.sv-cell.sv-source > small { left: 33px; max-width: calc(100% - 33px); }
+.done .sv-cell:not(:has(.input:focus-within, .picker-pop)) > :is(small, .sv-note) { display: block; }
+.sv-card .done .sv-cell:has(> small):not(:has(.input:focus-within, .picker-pop)) .input > span:not(.avatar) { margin-bottom: 17px; }
+.sv-card .done .sv-cell:not(:has(.input:focus-within)) input.input { padding-bottom: 17px; text-overflow: ellipsis; }
+.sv-note:hover { color: var(--ink); text-decoration: underline; }
+
+.sv-what { display: flex; align-items: center; gap: 7px; }
+.sv-what .picker > button { display: block; }
+.sv-what .picker > button[aria-expanded='true'] .avatar { box-shadow: 0 0 0 3px var(--yellow); }
+.sv-card .kinds-menu { width: 210px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.sv-card .ac-list { right: auto; width: 340px; }
+.sv-category .picker-pop { width: 250px; }
+.sv-category .input > :is(.avatar, svg) { display: none; }
+.sv-card .done .sv-category:not(:has(> small, .input:focus-within, .picker-pop)) .input > span { white-space: normal; line-height: 1.2; }
+.sv-transfer { display: flex; align-items: center; gap: 8px; }
+.sv-transfer > .picker { flex: 1; min-width: 0; }
+.done .sv-transfer > .picker { flex: 0 1 auto; }
+.sv-transfer > svg { flex: none; }
+.sv-date { position: relative; min-width: max-content; } /* "15/01/27" is a little wider than its column */
+.sv-date input, .sv-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.sv-amount .input + .input { margin-top: 6px; }
+.sv-card .sv-amount .input { gap: 0; }
+.sv-amount .input input { padding: 0; }
+.sv-card .sv-amount.filled .input { color: inherit; }
+.sv-amount .prefix { color: inherit; white-space: nowrap; }
+.sv-card .done .sv-amount .input, .sv-card .done .sv-amount .input input { font-family: var(--display); font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sv-card tr:not(.done) td:not(.filled) .paid-btn { border-style: solid; border-color: var(--line-strong); background: var(--field); }
+.sv-end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.sv-more { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 0 9px; border: 1.5px solid var(--line-strong); border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.sv-more:not(.toned):hover { background: var(--hover); }
+.sv-more.toned { border-color: var(--edge); }
+.sv-more:last-child { margin-right: 34px; } /* the last line has no X, but More keeps its place */
+.sv-remove { width: 32px; height: 36px; display: grid; place-items: center; flex: none; border-radius: 50%; color: var(--muted); }
+.sv-remove:hover { background: var(--hover); color: var(--ink); }
+
+/* "Installments" has to fit beside the arrow. */
+.sv-type-cell > .picker > .input { gap: 0; }
+.sv-card .filled .sv-type-cell > .picker:is(:focus-within, :has(> .picker-pop)) > .input, .sv-card tr:not(.done) .filled .sv-type-cell > .picker > .input { padding: 0 3px 0 6px; font-size: 13.5px; letter-spacing: -0.02em; }
+.sv-card .sv-type { left: auto; right: -90px; width: 340px; max-width: none; max-height: none; overflow: visible; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; font-weight: 700; }
+.sv-type .segmented button { padding: 0 8px; }
+.sv-type-line { display: flex; align-items: center; justify-content: space-between; }
+.sv-stepper { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+.sv-card .sv-type .input { width: auto; height: 38px; min-height: 38px; padding: 0 12px; border: var(--border); border-radius: 999px; background: var(--card); color: var(--ink); }
+.sv-type p { margin: 0; padding: 9px 12px; border-radius: 12px; background: var(--gold); }
+
+.sv-card .sv-strip-row td { padding: 0 12px 14px 18px; border-top: 0; }
+.sv-strip { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px 14px; border-radius: 16px; background: var(--hover); }
+.sv-strip > .field { flex: 1 1 0; }
+.sv-strip > .sv-strip-note { flex-grow: 1.5; }
+.sv-card .sv-strip .input { background: var(--card); }
+.sv-card .sv-strip .input:not(.muted) { color: var(--ink); }
+
+.picker-new { position: sticky; bottom: -7px; margin-top: 4px; border-top: 1.5px dashed var(--line); border-radius: 0; background: var(--card); font-weight: 800; }
+
+.sv-failed { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: var(--border); border-radius: 18px; font-weight: 800; }
+.sv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 18px; box-shadow: var(--shadow); }
+.sv-foot > div { flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; }
+.sv-changes { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.sv-changes > span { display: inline-flex; align-items: center; gap: 7px; min-height: 24px; white-space: nowrap; }
+.sv-changes b { font-weight: 800; }
+.sv-changes .money { font-size: 15px; }
+.sv-bill b::first-letter { text-transform: uppercase; }
+.sv-foot .btn { min-height: 52px; padding: 0 24px; font-size: 16px; flex: none; }
+.sv-foot .btn:not(.btn-primary) { opacity: 1; border-style: dashed; background: var(--field); color: var(--muted); }

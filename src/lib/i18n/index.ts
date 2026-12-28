@@ -13,6 +13,7 @@ import * as login from './login'
 import * as overview from './overview'
 import * as prefs from './prefs'
 import * as settings from './settings'
+import * as several from './several'
 
 export type Language = 'pt-BR' | 'en'
 
@@ -32,6 +33,7 @@ const pt = {
   overview: overview.pt,
   prefs: prefs.pt,
   settings: settings.pt,
+  several: several.pt,
 }
 
 export type Strings = typeof pt
@@ -47,6 +49,7 @@ const en: Strings = {
   overview: overview.en,
   prefs: prefs.en,
   settings: settings.en,
+  several: several.en,
 }
 
 const strings: Record<Language, Strings> = { 'pt-BR': pt, en }
