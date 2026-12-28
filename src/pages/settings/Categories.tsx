@@ -115,7 +115,7 @@ export function CategoryModal({
   initial: Editing
   parents: Category[]
   onClose: () => void
-  onCreated?: (id: string) => void
+  onCreated?: (category: Category) => void
 }) {
   const s = t().settings.categories
   const cm = t().common
@@ -139,7 +139,7 @@ export function CategoryModal({
       if (existing) await update.mutateAsync({ id: existing.id, patch: row })
       else {
         const [created] = await insert.mutateAsync([{ ...row, archived: false }])
-        onCreated?.(created.id)
+        onCreated?.(created)
       }
       toast(existing ? s.updated : s.created)
       onClose()

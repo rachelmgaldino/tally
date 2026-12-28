@@ -1434,4 +1434,50 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
 .sv-changes .money { font-size: 15px; }
 .sv-bill b::first-letter { text-transform: uppercase; }
 .sv-foot .btn { min-height: 52px; padding: 0 24px; font-size: 16px; flex: none; }
-.sv-foot .btn:not(.btn-primary) { opacity: 1; border-style: dashed; background: var(--field); color: var(--muted); }
+.sv-foot .btn:not(.btn-primary), .sv-tell .btn:disabled { opacity: 1; border-style: dashed; background: var(--field); color: var(--muted); }
+
+/* Conta pro Tally: the lilac box, the questions above the list, and the same questions as yellow pills in its lines */
+.sv-head > .btn { min-height: 48px; margin-left: auto; padding: 0 18px 0 10px; background: var(--lilac); box-shadow: var(--shadow); }
+.sv-tell { display: flex; align-items: flex-start; gap: 16px; padding: 20px; background: var(--lilac); }
+.sv-tell > svg { flex: none; }
+.sv-tell > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+:is(.sv-tell, .sv-ask) h2 { font-size: 20px; font-weight: 500; }
+.sv-tell-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.sv-tell textarea { min-height: 150px; padding: 12px 16px; line-height: 1.6; field-sizing: content; }
+.sv-tell ::placeholder { color: var(--muted); opacity: 1; }
+.sv-tell small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.sv-problem { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: var(--border); border-radius: 12px; font-size: 14px; font-weight: 700; }
+.sv-problem > svg { flex: none; }
+.sv-tell-more { flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 14px; }
+.sv-tell-more .input { flex: 1 1 200px; min-height: 40px; padding: 0 16px; border-radius: 999px; }
+.sv-tell-more .btn { min-height: 40px; }
+.sv-tell-more > :is(small, .sv-problem) { flex-basis: calc(100% - 48px); margin-left: 48px; }
+
+.sv-loading i { display: block; width: 60%; height: 14px; border-radius: 7px; background: var(--hover); }
+.sv-loading th i:first-child { flex: none; width: 40px; height: 40px; border-radius: 35%; }
+
+.sv-ask { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; background: var(--gold); }
+.sv-ask-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.sv-ask-line + .sv-ask-line { padding-top: 12px; border-top: 1.5px dashed var(--line-strong); }
+.sv-ask-line > :first-child { flex: 1 1 320px; } /* a long question wraps, and its buttons stay on the right */
+.sv-ask-line > :last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.sv-ask .picker-group { flex-basis: 100%; padding: 0; }
+.sv-ask b { font-weight: 800; }
+.sv-ask small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+.sv-ask-new { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sv-ask .input { width: 250px; min-height: 44px; padding: 0 16px; border-radius: 999px; }
+.sv-ask .input::placeholder { color: var(--muted); opacity: 1; }
+/* The category picker looks like the button beside it. */
+.sv-ask .picker > .input { width: auto; gap: 0; padding: 0 18px; font-weight: 800; }
+.sv-ask .picker > .input:hover { background: var(--hover); }
+.sv-ask .picker > .input > .muted { color: inherit; }
+.sv-ask .picker > .input > svg { display: none; }
+.sv-ask .picker-pop { left: auto; right: 0; width: 250px; }
+:root[data-theme='dark'] .sv-ask { border-color: var(--yellow); background: var(--card); }
+:root[data-theme='dark'] .sv-ask h2 { color: var(--yellow); }
+:root[data-theme='dark'] .sv-ask-line { --card: var(--bg); }
+
+.sv-card .sv-cell.sv-need .picker > .input { width: max-content; height: 36px; min-height: 36px; gap: 0; padding: 0 10px; border: 1.5px dashed var(--edge); background: var(--yellow); color: var(--glyph, var(--ink)); font-size: 14px; font-weight: 800; }
+.sv-card .sv-category.sv-need .picker > .input { padding: 0 6px; font-size: 13.5px; letter-spacing: -0.02em; } /* "New category?" has to fit its column */
+.sv-need .picker > .input > .muted { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.sv-proposed { display: block; margin-top: 3px; padding-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }

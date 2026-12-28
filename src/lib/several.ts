@@ -20,13 +20,51 @@ export interface SeveralRow extends Omit<Draft, 'date' | 'paid' | 'paidOn'> {
   picked: Suggestion | null
   /** Chosen by hand, so picking a past entry leaves them alone. */
   touched: { category: boolean; source: boolean }
+  /** Set on a line Claude filled in, null on one typed by hand. */
+  told: Told | null
+}
+
+/** What Claude couldn't settle on a line. */
+export interface Told {
+  /** A Pix to a person that doesn't say what it was for. */
+  askReason: boolean
+  /** A new category, when none of the existing ones fits. */
+  proposed: ProposedCategory | null
+  /** The category created from the proposal. */
+  createdId: string | null
+}
+
+export interface ProposedCategory {
+  name: string
+  parentId: string | null
+  icon: string
+}
+
+/** The box where the entries are written in the person's own words. */
+export interface TellBox {
+  open: boolean
+  text: string
+  problem: 'failed' | 'nothing' | null
+  /** The request being read. An answer to any other one is late, and ignored. */
+  reading: AbortController | null
+}
+
+/** The list being filled in. App keeps it, so it survives a visit to another screen. */
+export interface SeveralList {
+  rows: SeveralRow[]
+  status: 'editing' | 'saving' | 'failed'
+  tell: TellBox
 }
 
 export const blankRow = (): SeveralRow => ({
   id: crypto.randomUUID(), kind: 'expense', description: '', amount: 0, toAmount: 0, date: null, paid: null, paidOn: null,
   accountId: null, toAccountId: null, invoiceShift: 0, categoryId: null, notes: '', tagIds: [], repeat: null,
-  files: [], picked: null, touched: { category: false, source: false },
+  files: [], picked: null, touched: { category: false, source: false }, told: null,
 })
+
+export const closedBox: TellBox = { open: false, text: '', problem: null, reading: null }
+
+export const newList = (): SeveralList => ({ rows: Array.from({ length: 5 }, blankRow), status: 'editing', tell: closedBox })
 
 function fillIn<T extends Pick<SeveralRow, 'date' | 'paid' | 'paidOn'>>(row: T) {
   const date = row.date ?? today()
@@ -41,7 +79,7 @@ export function rowDraft(row: SeveralRow, accounts: Account[], cards: Card[]): D
 
 /** Anything in the line differs from a blank one. */
 export function isStarted(row: SeveralRow): boolean {
-  const content = ({ id: _id, picked: _picked, touched: _touched, files, ...rest }: SeveralRow) => JSON.stringify([files.length, fillIn(rest)])
+  const content = ({ id: _id, picked: _picked, touched: _touched, told: _told, files, ...rest }: SeveralRow) => JSON.stringify([files.length, fillIn(rest)])
   return content(row) !== content(blankRow())
 }
 
@@ -56,7 +94,7 @@ export function changeRow(rows: SeveralRow[], id: string, patch: Partial<Several
 export function kindPatch(row: SeveralRow, kind: Draft['kind'], accounts: Account[]): Partial<SeveralRow> {
   if (kind === row.kind) return {}
   const transferName = t().common.kinds.transfer
-  const cleared = { kind, categoryId: null, touched: { ...row.touched, category: false } }
+  const cleared = { kind, categoryId: null, touched: { ...row.touched, category: false }, told: null }
   if (kind === 'transfer') {
     const kept = accounts.find((a) => a.id === row.accountId)
     return {
