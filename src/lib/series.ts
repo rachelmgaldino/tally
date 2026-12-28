@@ -67,6 +67,9 @@ export function shiftDate(date: string, days: number): string {
   return occurrenceDate(date, 'daily', days)
 }
 
+/** 2 to 72. */
+export const INSTALLMENT_COUNTS = Array.from({ length: 71 }, (_, i) => i + 2)
+
 /** Splits a total into n instalments; the rounding remainder goes on the first. */
 export function splitInstallments(total: number, n: number): number[] {
   const base = Math.floor(total / n)

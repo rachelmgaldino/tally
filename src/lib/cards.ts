@@ -1,6 +1,6 @@
 import { addMonths, monthLabel, today, type Month } from './dates'
 import { t } from './i18n'
-import type { Card, Transaction } from './types'
+import type { Card, NewTransaction, Transaction } from './types'
 
 // Credit card invoices (faturas). An invoice is named after the month it is
 // due: with "fecha dia 29, vence dia 5", a purchase on 22/09 closes on 29/09
@@ -21,6 +21,9 @@ export const monthKey = (m: Month) => `${m.year}-${pad(m.month)}-01`
 export function shiftInvoice(invoice: string, n: number): string {
   return monthKey(addMonths(toMonth(invoice), n))
 }
+
+/** The invoices offered in "Entra na fatura de": two before the date's own, up to two years after. */
+export const INVOICE_SHIFTS = Array.from({ length: 27 }, (_, i) => i - 2)
 
 /** Whole months from invoice a to invoice b. */
 export function monthsBetween(a: string, b: string): number {
@@ -75,7 +78,7 @@ export function invoiceName(invoice: string): string {
 }
 
 /** Purchases add to an invoice; a refund (receita on the card) takes away. */
-export function cardEffect(tx: Transaction): number {
+export function cardEffect(tx: NewTransaction): number {
   if (tx.kind === 'expense') return tx.amount_cents
   if (tx.kind === 'income') return -tx.amount_cents
   return 0

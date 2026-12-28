@@ -1,6 +1,6 @@
 import { addDays, today } from './dates'
 import { countsFrom } from './paid'
-import type { Account, Transaction } from './types'
+import type { Account, NewTransaction, Transaction } from './types'
 
 /**
  * How a transaction changes one account's balance, in centavos.
@@ -9,7 +9,7 @@ import type { Account, Transaction } from './types'
  * Card purchases have no account, so they change no account balance; the
  * invoice payment ("payment") is what takes the money out.
  */
-export function effectOn(tx: Transaction, accountId: string): number {
+export function effectOn(tx: NewTransaction, accountId: string): number {
   if (tx.kind === 'income') return tx.account_id === accountId ? tx.amount_cents : 0
   if (tx.kind === 'expense' || tx.kind === 'payment') return tx.account_id === accountId ? -tx.amount_cents : 0
   let delta = 0
