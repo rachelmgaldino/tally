@@ -40,7 +40,7 @@ export function SeveralRow({
   accounts: Account[]
   cards: Card[]
   onChange: (patch: Partial<Row>) => void
-  /** Left out on a blank line. */
+  /** Left out on the last line, which is always blank. */
   onRemove?: () => void
   onNewCategory: () => void
 }) {

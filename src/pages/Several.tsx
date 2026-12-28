@@ -107,9 +107,9 @@ export default function Several({ list, setList }: { list: SeveralList; setList:
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ row, draft, details, plan, ...line }) => (
+            {lines.map(({ row, draft, details, plan }, i) => (
               <SeveralRow key={row.id} row={row} draft={draft} details={details} plan={plan} accounts={activeAccounts} cards={activeCards}
-                onChange={(patch) => change(row.id, patch)} onRemove={line.started ? () => remove(row.id) : undefined} onNewCategory={() => setCategoryFor(row)} />
+                onChange={(patch) => change(row.id, patch)} onRemove={i < lines.length - 1 ? () => remove(row.id) : undefined} onNewCategory={() => setCategoryFor(row)} />
             ))}
           </tbody>
         </table>

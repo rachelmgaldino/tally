@@ -1402,7 +1402,7 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
 .sv-more { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 0 9px; border: 1.5px solid var(--line-strong); border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .sv-more:not(.toned):hover { background: var(--hover); }
 .sv-more.toned { border-color: var(--edge); }
-.sv-more:last-child { margin-right: 34px; } /* a blank line has no X, but More keeps its place */
+.sv-more:last-child { margin-right: 34px; } /* the last line has no X, but More keeps its place */
 .sv-remove { width: 32px; height: 36px; display: grid; place-items: center; flex: none; border-radius: 50%; color: var(--muted); }
 .sv-remove:hover { background: var(--hover); color: var(--ink); }
 
