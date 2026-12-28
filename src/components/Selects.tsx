@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Account, Card, Category, CategoryKind } from '../lib/types'
 import { AccountAvatar, AccountIcon, CategoryAvatar } from './Avatars'
@@ -10,19 +10,20 @@ import { currencyOf, isForeign } from '../lib/money'
 export const CurrencyTag = ({ of }: { of: { currency?: string | null } }) => (isForeign(of) ? <span className="cur-code">{currencyOf(of)}</span> : null)
 
 export function AccountSelect({
-  accounts, value, onChange, placeholder = t().form.select,
+  accounts, value, onChange, placeholder = t().form.select, iconSize = 20,
 }: {
   accounts: Account[]
   value: string | null
   onChange: (id: string) => void
   placeholder?: string
+  iconSize?: number
 }) {
   const selected = accounts.find((a) => a.id === value)
   return (
     <Popover
       trigger={(_, toggle) => (
         <button type="button" className="input" onClick={toggle}>
-          {selected ? <><AccountAvatar account={selected} size={20} /> <span>{selected.name}</span><CurrencyTag of={selected} /></> : <span className="muted">{placeholder}</span>}
+          {selected ? <><AccountAvatar account={selected} size={iconSize} /> <span>{selected.name}</span><CurrencyTag of={selected} /></> : <span className="muted">{placeholder}</span>}
         </button>
       )}
     >
@@ -56,12 +57,15 @@ export function orderedCategories(categories: Category[], kind?: CategoryKind): 
 }
 
 export function CategorySelect({
-  categories, kind, value, onChange,
+  categories, kind, value, onChange, placeholder = t().form.searchCategory, onNew,
 }: {
   categories: Category[]
   kind: CategoryKind
   value: string | null
   onChange: (id: string) => void
+  placeholder?: string
+  /** Ends the list with "Nova categoria". */
+  onNew?: () => void
 }) {
   const [q, setQ] = useState('')
   const selected = categories.find((c) => c.id === value)
@@ -78,7 +82,7 @@ export function CategorySelect({
           {selected ? (
             <><CategoryAvatar category={parent ?? selected} size={20} /> <span>{selected.name}</span></>
           ) : (
-            <span className="muted">{t().form.searchCategory}</span>
+            <span className="muted">{placeholder}</span>
           )}
           <span className="spacer" />
           <ChevronDown size={16} className="muted" />
@@ -99,6 +103,11 @@ export function CategorySelect({
               {category.name}
             </button>
           ))}
+          {onNew && (
+            <button type="button" className="picker-item picker-new" onClick={() => { close(); onNew() }}>
+              <Plus size={18} /> {t().several.newCategory}
+            </button>
+          )}
         </>
       )}
     </Popover>
@@ -107,12 +116,14 @@ export function CategorySelect({
 
 /** "Conta/Cartão": accounts, then cards (square icons) for expenses and income. */
 export function SourceSelect({
-  accounts, cards, value, onChange,
+  accounts, cards, value, onChange, placeholder = t().form.select, iconSize = 20,
 }: {
   accounts: Account[]
   cards: Card[]
   value: string | null
   onChange: (id: string) => void
+  placeholder?: string
+  iconSize?: number
 }) {
   const account = accounts.find((a) => a.id === value)
   const card = cards.find((c) => c.id === value)
@@ -120,9 +131,9 @@ export function SourceSelect({
     <Popover
       trigger={(_, toggle) => (
         <button type="button" className="input" onClick={toggle}>
-          {account && <><AccountAvatar account={account} size={20} /> <span>{account.name}</span><CurrencyTag of={account} /></>}
-          {card && <><AccountIcon icon={card.icon} color={card.color} size={20} square /> <span>{card.name}</span><CurrencyTag of={card} /></>}
-          {!account && !card && <span className="muted">{t().form.select}</span>}
+          {account && <><AccountAvatar account={account} size={iconSize} /> <span>{account.name}</span><CurrencyTag of={account} /></>}
+          {card && <><AccountIcon icon={card.icon} color={card.color} size={iconSize} square /> <span>{card.name}</span><CurrencyTag of={card} /></>}
+          {!account && !card && <span className="muted">{placeholder}</span>}
         </button>
       )}
     >

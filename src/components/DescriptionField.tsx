@@ -1,5 +1,5 @@
 import { AlignLeft, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { dayMonth } from '../lib/dates'
 import { t } from '../lib/i18n'
 import { currencyOf, formatMoney } from '../lib/money'
@@ -13,7 +13,7 @@ import { CategoryAvatar } from './Avatars'
  * a couple of letters are typed. Picking one hands it to the form to copy.
  */
 export function DescriptionField({
-  value, onChange, kind, txs, categories, accounts, cards, picked, onPick, suggest,
+  value, onChange, kind, txs, categories, accounts, cards, picked, onPick, suggest, bare, placeholder = t().form.descriptionPlaceholder,
 }: {
   value: string
   onChange: (v: string) => void
@@ -27,12 +27,16 @@ export function DescriptionField({
   onPick: (s: Suggestion) => void
   /** Off when editing and for transfers. */
   suggest: boolean
+  /** In a table cell: only the input and its list, without the visible label, the chips and the note. */
+  bare?: boolean
+  placeholder?: string
 }) {
   const s = t().form
+  const id = useId()
   const [focus, setFocus] = useState(false)
   const [hi, setHi] = useState(0)
   const typed = fold(value).length >= MIN_TYPED
-  const offer = suggest && !picked ? suggestions(txs, kind, typed ? value : '', typed ? 5 : 4) : []
+  const offer = suggest && !picked && (!bare || (focus && typed)) ? suggestions(txs, kind, typed ? value : '', typed ? 5 : 4) : []
   const listOpen = focus && typed && offer.length > 0
   const chips = !typed && offer.length > 0
 
@@ -58,14 +62,14 @@ export function DescriptionField({
 
   return (
     <div className="field f-desc">
-      <span className="f-ico phone-only"><AlignLeft size={20} /></span>
-      <label htmlFor="desc">{s.description}</label>
-      <input id="desc" className="input" autoComplete="off" placeholder={s.descriptionPlaceholder} value={value}
-        role="combobox" aria-expanded={listOpen} aria-controls="desc-list" aria-autocomplete="list"
+      {!bare && <span className="f-ico phone-only"><AlignLeft size={20} /></span>}
+      <label htmlFor={id} className={bare ? 'sr-only' : undefined}>{s.description}</label>
+      <input id={id} className="input" autoComplete="off" placeholder={placeholder} value={value}
+        role="combobox" aria-expanded={listOpen} aria-controls={`${id}-list`} aria-autocomplete="list"
         onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onKeyDown={keys}
         onChange={(e) => { onChange(e.target.value); setHi(0); setFocus(true) }} />
       {listOpen && (
-        <div className="ac-list" id="desc-list" role="listbox" aria-label={s.suggestions}>
+        <div className="ac-list" id={`${id}-list`} role="listbox" aria-label={s.suggestions}>
           {offer.map((o, i) => {
             const src = source(o.last)
             return (
@@ -101,7 +105,7 @@ export function DescriptionField({
           ))}
         </div>
       )}
-      {picked && (
+      {picked && !bare && (
         <div className="ac-filled-note">
           <Sparkles size={14} />
           <span>{s.filledLikeLast(!!picked.last.card_id, dayMonth(picked.last.date))}</span>

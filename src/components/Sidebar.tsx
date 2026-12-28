@@ -1,5 +1,5 @@
-import { ArrowLeftRight, CircleMinus, CirclePlus, CreditCard, House, List, LogOut, Plus, SlidersHorizontal, Tag, Wallet } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { ArrowLeftRight, CircleMinus, CirclePlus, CreditCard, House, List, ListPlus, LogOut, Plus, SlidersHorizontal, Tag, Wallet } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { DEMO } from '../lib/config'
 import { t } from '../lib/i18n'
 import { tone } from '../lib/theme'
@@ -28,7 +28,7 @@ export function Mascot({ size = 44, plain, lookUp }: { size?: number; plain?: bo
 }
 
 /** What the + offers, in the same colours the entry form uses for each kind. */
-const KINDS = [
+export const KINDS = [
   ['expense', CircleMinus, 'var(--pink)'],
   ['income', CirclePlus, 'var(--green)'],
   ['transfer', ArrowLeftRight, 'var(--blue)'],
@@ -38,6 +38,7 @@ export function Sidebar({ name }: { name: string }) {
   const { open } = useTxForm()
   const { data: cards = [] } = useCards()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const firstCard = cards.find((c) => !c.archived)
   const s = t().common.nav
   const kinds = t().common.kinds
@@ -53,11 +54,18 @@ export function Sidebar({ name }: { name: string }) {
             <button className="icon-btn toned new-entry" style={tone('var(--yellow)')} onClick={toggle} aria-label={s.newEntry} title={s.newEntry} aria-expanded={on}><Plus size={22} strokeWidth={2.5} /></button>
           )}
         >
-          {(close) => KINDS.map(([kind, Icon, color]) => (
-            <button key={kind} className="toned" style={tone(color)} onClick={() => { close(); open({ kind }) }}>
-              <Icon size={18} /> {kinds[kind]} <span className="kbd">{keys[kind]}</span>
-            </button>
-          ))}
+          {(close) => (
+            <>
+              {KINDS.map(([kind, Icon, color]) => (
+                <button key={kind} className="toned" style={tone(color)} onClick={() => { close(); open({ kind }) }}>
+                  <Icon size={18} /> {kinds[kind]} <span className="kbd">{keys[kind]}</span>
+                </button>
+              ))}
+              <button className="toned" style={tone('var(--yellow)')} onClick={() => { close(); navigate('/lancamentos/varios') }}>
+                <ListPlus size={18} /> {t().several.title} <span className="kbd">{keys.several}</span>
+              </button>
+            </>
+          )}
         </Popover>
       </div>
       <nav aria-label={s.main}>

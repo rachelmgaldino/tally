@@ -20,6 +20,7 @@ import Invoice from './pages/Invoice'
 import More from './pages/More'
 import Overview from './pages/Overview'
 import Profile from './pages/Profile'
+import Several, { newList } from './pages/Several'
 import Transactions from './pages/Transactions'
 import AccountsAndCards from './pages/settings/AccountsAndCards'
 import Categories from './pages/settings/Categories'
@@ -28,6 +29,8 @@ import SettingsLayout from './pages/settings/SettingsLayout'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(DEMO ? null : undefined)
+  // Kept here so the list survives a visit to another screen, and even a change of language.
+  const [several, setSeveral] = useState(newList)
   const qc = useQueryClient()
 
   useEffect(() => {
@@ -35,7 +38,10 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
-      if (!s) qc.clear()
+      if (!s) {
+        qc.clear()
+        setSeveral(newList())
+      }
     })
     return () => data.subscription.unsubscribe()
   }, [qc])
@@ -60,6 +66,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Overview name={name} />} />
           <Route path="/lancamentos" element={<Transactions />} />
+          <Route path="/lancamentos/varios" element={<Several list={several} setList={setSeveral} />} />
           <Route path="/cartoes/:id" element={<Invoice />} />
           <Route path="/mais" element={<More name={name} />} />
           <Route path="/perfil" element={<Profile name={name} email={email} />} />

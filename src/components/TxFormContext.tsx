@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { t } from '../lib/i18n'
 import type { Transaction, TxKind } from '../lib/types'
 import { PaidOnPrompt, type PaidOnQuestion } from './PaidOnPrompt'
@@ -31,7 +32,7 @@ const TxFormContext = createContext<Ctx>({ open: () => {}, ask: () => {}, askPai
 
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
 export function TxFormProvider({ children }: { children: ReactNode }) {
@@ -53,7 +54,8 @@ export function TxFormProvider({ children }: { children: ReactNode }) {
     setPaidOnQuestion(null)
   }, [])
 
-  // Organizze's shortcuts: D = despesa, R = receita, T = transferência (E, I, T in English).
+  // Organizze's shortcuts: D = despesa, R = receita, T = transferência (E, I, T in English). Tally's own: V = vários (S).
+  const navigate = useNavigate()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (state || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return
@@ -64,11 +66,14 @@ export function TxFormProvider({ children }: { children: ReactNode }) {
       if (kind) {
         e.preventDefault()
         setState({ kind })
+      } else if (key === keys.several) {
+        e.preventDefault()
+        navigate('/lancamentos/varios')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state])
+  }, [state, navigate])
 
   return (
     <TxFormContext.Provider value={{ open, ask, askPaidOn }}>
