@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowRight, ChevronDown, ChevronUp, Minus, Paperclip, Plus, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChevronDown, ChevronUp, CreditCard, Minus, Paperclip, Plus, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { formatSize, MAX_ATTACHMENT_BYTES } from '../lib/attachments'
 import { INVOICE_SHIFTS, invoiceFor, shiftInvoice, toMonth } from '../lib/cards'
@@ -10,6 +10,7 @@ import { useCategories, useTransactions } from '../lib/queries'
 import { INSTALLMENT_COUNTS, PERIOD_ORDER, splitInstallments } from '../lib/series'
 import { kindPatch, suggestionPatch, type Plan, type SeveralRow as Row } from '../lib/several'
 import { fold } from '../lib/suggest'
+import type { Ask } from '../lib/tell'
 import { tone } from '../lib/theme'
 import type { Account, Card, NewTransaction, Period } from '../lib/types'
 import { CategoryAvatar } from './Avatars'
@@ -30,13 +31,17 @@ const SQUARES = {
 
 /** One line of "Add several". Its cells are always fields; once the line is complete, the styles show them as plain text. */
 export function SeveralRow({
-  row, draft, details, plan, accounts, cards, onChange, onRemove, onNewCategory,
+  row, draft, details, plan, asks, done, accounts, cards, onChange, onRemove, onNewCategory,
 }: {
   row: Row
   draft: Draft
   details: DraftDetails
   /** What the line saves; null while it's blank or missing something. */
   plan: Plan | null
+  /** What Tally still asks about the line. */
+  asks: Ask[]
+  /** Nothing is missing, or only what is being asked. */
+  done: boolean
   accounts: Account[]
   cards: Card[]
   onChange: (patch: Partial<Row>) => void
@@ -60,19 +65,24 @@ export function SeveralRow({
   const sign = kind === 'transfer' || !draft.amount ? '' : kind === 'income' ? '+' : MINUS
   const day = !draft.date ? f.date : draft.date === today() ? t().common.today
     : draft.date.slice(0, 4) === today().slice(0, 4) ? dayMonth(draft.date) : shortDate(draft.date)
-  const sourceNote = picked && !row.touched.source ? s.lastTime : card && plan && billsNote(plan)
+  const askSource = asks.find((a) => a === 'card' || a === 'source')
+  const askCategory = asks.find((a) => a === 'reason' || a === 'category')
+  const proposed = askCategory === 'category' && row.told?.proposed
+  const proposedParent = proposed && categories.find((c) => c.id === proposed.parentId)
+  const categoryNote = category && (category.id === row.told?.createdId ? s.newCategoryNote : picked && !row.touched.category && s.lastTime)
+  const sourceNote = !askSource && (picked && !row.touched.source ? s.lastTime : card && plan && billsNote(plan))
   const cell = (filled: boolean) => (filled ? 'filled' : undefined)
 
   return (
     <>
-      <tr className={plan ? 'done' : undefined}>
+      <tr className={done ? 'done' : undefined}>
         <th scope="row" className={cell(!!draft.description)}>
           <div className="sv-what">
             <Popover
               popClassName="menu-dark kinds-menu"
               trigger={(on, toggle) => (
                 <button type="button" onClick={toggle} aria-expanded={on} aria-label={s.changeKind(kinds[kind])} title={s.changeKind(kinds[kind])}>
-                  {category ? <CategoryAvatar category={parent ?? category} size={40} />
+                  {category || askCategory ? <CategoryAvatar category={parent ?? category} size={40} />
                     : <span className="avatar cat" style={{ width: 40, height: 40, background: squareColor }}><Square size={18} strokeWidth={2.5} /></span>}
                 </button>
               )}
@@ -104,15 +114,17 @@ export function SeveralRow({
         ) : (
           <>
             <td className={cell(!!category)}>
-              <div className="sv-cell sv-category">
-                <CategorySelect categories={categories} kind={kind} value={draft.categoryId} placeholder={f.category} onNew={onNewCategory}
+              <div className={`sv-cell sv-category ${askCategory ? 'sv-need' : ''}`}>
+                <CategorySelect categories={categories} kind={kind} value={draft.categoryId} placeholder={askCategory ? s.askShort[askCategory] : f.category} onNew={onNewCategory}
                   onChange={(categoryId) => onChange({ categoryId, touched: { ...row.touched, category: true } })} />
-                {picked && category && !row.touched.category && <small>{s.lastTime}</small>}
+                {categoryNote && <small>{categoryNote}</small>}
               </div>
+              {proposed && <small className="sv-proposed">{proposedParent ? `${proposedParent.name} › ${proposed.name}` : proposed.name}</small>}
             </td>
             <td className={cell(!!draft.accountId)}>
-              <div className="sv-cell sv-source">
-                <SourceSelect accounts={accounts} cards={cards} value={draft.accountId} placeholder={f.accountOrCardPhone} iconSize={26}
+              <div className={`sv-cell sv-source ${askSource ? 'sv-need' : ''}`}>
+                <SourceSelect accounts={accounts} cards={cards} value={draft.accountId} iconSize={26}
+                  placeholder={askSource ? <>{askSource === 'card' && <CreditCard size={16} />} {s.askShort[askSource]}</> : f.accountOrCardPhone}
                   onChange={(accountId) => onChange({ accountId, touched: { ...row.touched, source: true } })} />
                 {sourceNote && <small>{sourceNote}</small>}
               </div>
@@ -137,8 +149,8 @@ export function SeveralRow({
           <TypePicker draft={draft} plan={plan} onChange={(repeat) => onChange({ repeat })} />
         </td>
         <td className={cell(row.paid !== null)}>
-          {!card && (
-            <button type="button" className={`paid-btn ${draft.paid && (plan || row.paid !== null) ? '' : 'pending'}`} aria-pressed={draft.paid} onClick={() => onChange({ paid: !draft.paid })}
+          {!card && askSource !== 'card' && (
+            <button type="button" className={`paid-btn ${draft.paid && (done || row.paid !== null) ? '' : 'pending'}`} aria-pressed={draft.paid} onClick={() => onChange({ paid: !draft.paid })}
               title={kind === 'transfer' ? (draft.paid ? e.doneTitle : e.pendingDoneTitle) : draft.paid ? e.paidTitle : e.pendingTitle}>
               {draft.paid ? <ThumbsUp size={17} /> : <ThumbsDown size={17} style={{ transform: 'scaleX(-1)' }} />}
             </button>

@@ -13,6 +13,7 @@ import { useSeriesUpkeep } from './lib/entries'
 import { setLanguage, type Language } from './lib/i18n'
 import { deviceLanguage, PrefsProvider, rememberLanguage } from './lib/prefs'
 import { ProfileProvider } from './lib/profile'
+import { newList } from './lib/several'
 import { supabase } from './lib/supabase'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -20,7 +21,7 @@ import Invoice from './pages/Invoice'
 import More from './pages/More'
 import Overview from './pages/Overview'
 import Profile from './pages/Profile'
-import Several, { newList } from './pages/Several'
+import Several from './pages/Several'
 import Transactions from './pages/Transactions'
 import AccountsAndCards from './pages/settings/AccountsAndCards'
 import Categories from './pages/settings/Categories'
@@ -66,7 +67,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Overview name={name} />} />
           <Route path="/lancamentos" element={<Transactions />} />
-          <Route path="/lancamentos/varios" element={<Several list={several} setList={setSeveral} />} />
+          <Route path="/lancamentos/varios" element={<Several list={several} setList={setSeveral} canTell={session?.user.app_metadata.tell_tally === true} />} />
           <Route path="/cartoes/:id" element={<Invoice />} />
           <Route path="/mais" element={<More name={name} />} />
           <Route path="/perfil" element={<Profile name={name} email={email} />} />

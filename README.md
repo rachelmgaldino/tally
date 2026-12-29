@@ -32,7 +32,9 @@ Money in Brazil runs on the credit card: purchases split into instalments, bills
 
 ## How it works
 
-**No custom back end.** The app talks to Supabase directly from the browser: Postgres for data, Supabase Auth for accounts and Storage for attachments. Privacy is enforced in the database, not in app code. Every table has row-level security policies that only let a signed-in user read and write rows where `user_id = auth.uid()`, and attachment files sit under a folder named after the user with the same rule. That's why the publishable key can live in the source code. "Delete my account" is a single `security definer` function that removes the user, and every table cascades from it.
+**Almost no custom back end.** The app talks to Supabase directly from the browser: Postgres for data, Supabase Auth for accounts and Storage for attachments. Privacy is enforced in the database, not in app code. Every table has row-level security policies that only let a signed-in user read and write rows where `user_id = auth.uid()`, and attachment files sit under a folder named after the user with the same rule. That's why the publishable key can live in the source code. "Delete my account" is a single `security definer` function that removes the user, and every table cascades from it.
+
+**Claude fills in the list, it never saves.** On "Add several" you can write "groceries 230.40 yesterday on the Nubank card" and get an entry back. This is the one piece of server code, a Supabase Edge Function (`supabase/functions/tell-tally`), because a Claude API key can't live in the browser. Sign-up is open and every call costs money, so the function only answers accounts with a flag in `app_metadata`, which users can't set for themselves. Claude gets the text, today's date and the names of accounts (with their currency), cards, categories and past entries, never balances, past amounts or database ids. Its answer goes through plain, tested rules (`src/lib/tell.ts`): what the text doesn't say comes from the last entry with the same name, or is asked, or stays visible on the line to be checked, and no entry is saved until you've seen the whole list.
 
 **Money is stored in integer cents.** Amounts are `bigint` columns, never floats, so R$ 0.10 + R$ 0.20 is always R$ 0.30. Instalments are split in cents with the rounding remainder on the first one, so the parts always add up to the purchase.
 
@@ -51,9 +53,9 @@ Money in Brazil runs on the credit card: purchases split into instalments, bills
 ## Tech
 
 - **Frontend:** React 19, TypeScript, Vite, React Router, TanStack Query, lucide-react icons; plain CSS
-- **Back end:** Supabase (Postgres with row-level security, Auth, Storage), schema in SQL migrations
+- **Back end:** Supabase (Postgres with row-level security, Auth, Storage, one Edge Function that calls the Claude API), schema in SQL migrations
 - **Hosting:** Vercel, with a preview deployment for every pull request
-- **Tests:** Vitest for money, dates, balances, card bill dates, recurring series, period summaries and description suggestions
+- **Tests:** Vitest for money, dates, balances, card bill dates, recurring series, period summaries, description suggestions, and what Claude's answer turns into
 
 ## Running it locally
 
@@ -83,9 +85,23 @@ Both come from your project's API settings. The publishable key is meant to be p
 
 3. Run `npm run dev` and create an account at `/criar-conta`.
 
+4. Optional, to write entries in your own words with Claude: deploy the function (it needs a project that signs logins with an asymmetric key, not the legacy JWT secret),
+
+```bash
+npx supabase login
+npx supabase link --project-ref your-project
+npx supabase functions deploy tell-tally
+```
+
+add your Claude API key as a secret named `ANTHROPIC_API_KEY` (Edge Functions > Secrets in the Supabase dashboard), then allow your account in the SQL Editor and sign in again:
+
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"tell_tally": true}' where email = 'you@example.com';
+```
+
 ## What I'd improve
 
-- [ ] No bank statement import. Every transaction is typed in by hand
+- [ ] No bank statement import. Every transaction is written by hand
 - [ ] No password reset on the sign-in screen
 - [ ] The app loads every transaction into the browser and computes totals there. That's instant for one person's history, but it would need database-side aggregates for years of heavy use
 

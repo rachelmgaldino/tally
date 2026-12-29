@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Account, Card, Category, CategoryKind } from '../lib/types'
 import { AccountAvatar, AccountIcon, CategoryAvatar } from './Avatars'
 import { Popover } from './Picker'
@@ -122,7 +122,7 @@ export function SourceSelect({
   cards: Card[]
   value: string | null
   onChange: (id: string) => void
-  placeholder?: string
+  placeholder?: ReactNode
   iconSize?: number
 }) {
   const account = accounts.find((a) => a.id === value)
