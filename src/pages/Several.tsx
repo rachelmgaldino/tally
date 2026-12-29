@@ -13,9 +13,9 @@ import { monthName } from '../lib/dates'
 import { draftDetails, draftProblem, draftRow } from '../lib/draft'
 import { createEntries, planEntry, useRefresh } from '../lib/entries'
 import { t } from '../lib/i18n'
-import { currencyOf, formatSigned } from '../lib/money'
+import { currencyOf, formatMoney, formatSigned, symbol } from '../lib/money'
 import { useAccounts, useCards, useCategories, useCategoryMutations, useTransactions } from '../lib/queries'
-import { changeRow, isStarted, listChanges, newList, rowDraft, type SeveralList, type SeveralRow as Row, type TellBox } from '../lib/several'
+import { changeRow, finalBalance, isStarted, listChanges, newList, rowDraft, type SeveralList, type SeveralRow as Row, type TellBox } from '../lib/several'
 import { categoryCreated, existingCategory, questions, reasonAnswered, reasonText, receive, tell, tellRequest, toldRow } from '../lib/tell'
 import { tone } from '../lib/theme'
 import type { Category, CategoryKind, NewCategory } from '../lib/types'
@@ -40,6 +40,10 @@ export default function Several({ list, setList, canTell }: {
   const refresh = useRefresh()
   const { ask } = useTxForm()
   const [categoryFor, setCategoryFor] = useState<Row | null>(null)
+  // Same switch as the eye on Início.
+  const [hidden] = useState(() => {
+    try { return localStorage.getItem('tally-hide-balance') === '1' } catch { return false }
+  })
   const activeAccounts = accounts.filter((a) => !a.archived)
   const activeCards = cards.filter((c) => !c.archived)
 
@@ -189,10 +193,15 @@ export default function Several({ list, setList, canTell }: {
             {entries.length === 0 && <span className="muted">{s.nothingYet}</span>}
             {accounts.filter((a) => changes.accounts.has(a.id)).map((a) => {
               const cents = changes.accounts.get(a.id)!
+              const balance = finalBalance(a, txs, cents)
               return (
                 <span key={a.id}>
                   <AccountAvatar account={a} size={24} /> <b>{a.name}</b>
-                  <span className={`money ${cents > 0 ? 'income' : ''}`}>{formatSigned(cents, currencyOf(a))}</span>
+                  {/* Not while saving: the entries just saved would count twice until the list empties. */}
+                  {hasTxs && !saving && (
+                    <span className={`money ${!hidden && balance < 0 ? 'expense' : ''}`}>{hidden ? `${symbol(currencyOf(a))} •••••` : formatMoney(balance, currencyOf(a))}</span>
+                  )}
+                  <small className={`money ${cents > 0 ? 'income' : 'muted'}`}>{formatSigned(cents, currencyOf(a))}</small>
                 </span>
               )
             })}

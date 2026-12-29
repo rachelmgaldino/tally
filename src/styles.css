@@ -1432,6 +1432,7 @@ button.stat { display: flex; flex-direction: column; justify-content: flex-start
 .sv-changes > span { display: inline-flex; align-items: center; gap: 7px; min-height: 24px; white-space: nowrap; }
 .sv-changes b { font-weight: 800; }
 .sv-changes .money { font-size: 15px; }
+.sv-changes small.money { font-size: 13px; }
 .sv-bill b::first-letter { text-transform: uppercase; }
 .sv-foot .btn { min-height: 52px; padding: 0 24px; font-size: 16px; flex: none; }
 .sv-foot .btn:not(.btn-primary), .sv-tell .btn:disabled { opacity: 1; border-style: dashed; background: var(--field); color: var(--muted); }

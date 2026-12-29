@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accountBalance } from './balances'
 import { draftDetails, draftRow } from './draft'
 import { planEntry } from './entries'
-import { blankRow, changeRow, isStarted, kindPatch, listChanges, rowDraft, suggestionPatch, type SeveralRow } from './several'
+import { blankRow, changeRow, finalBalance, isStarted, kindPatch, listChanges, rowDraft, suggestionPatch, type SeveralRow } from './several'
 import type { Suggestion } from './suggest'
 import type { Account, Card, Transaction } from './types'
 
@@ -209,5 +210,36 @@ describe('what the list changes', () => {
   })
   it('counts an unpaid recurring entry once', () => {
     expect(changes({ amount: 1000, paid: false, repeat: monthly }, { amount: 1000, paid: false })).toEqual({ accounts: {}, bills: [], moreBills: 0, unpaid: 2 })
+  })
+})
+
+describe('the final balance of an account', () => {
+  const nubank = { ...accounts[0], initial_balance_cents: 100000 }
+  const past = (o: Partial<Transaction>) => last({ card_id: null, invoice_month: null, account_id: 'nubank', ...o }).last
+  const txs = [
+    past({ amount_cents: 20000 }),
+    past({ amount_cents: 7000, paid: false }),
+    past({ amount_cents: 3000, account_id: 'inter' }),
+    past({ amount_cents: 400, kind: 'transfer', account_id: 'inter', to_account_id: 'nubank' }),
+  ]
+  it('is today\'s balance, without what is not paid yet, plus what the list changes', () => {
+    // 1.000,00 to start with, −200,00 paid and +4,00 received.
+    expect(finalBalance(nubank, txs, -51500)).toBe(28900)
+    expect(finalBalance(nubank, txs, 51500)).toBe(131900)
+    expect(finalBalance(nubank, txs, -90000)).toBe(-9600)
+  })
+  it('is the balance the account has after the list is added', () => {
+    const plans = [
+      { amount: 1500 }, { kind: 'income' as const, amount: 120000 }, { kind: 'transfer' as const, amount: 50000, toAccountId: 'savings' },
+      { amount: 14812, paid: false }, { amount: 2300, date: '2027-01-05', paid: true }, { amount: 9900, accountId: 'card' },
+      { kind: 'transfer' as const, amount: 800, date: '2027-01-05', paid: true, toAccountId: 'savings' },
+    ].map((o) => {
+      const d = draft(o)
+      return planEntry({ row: draftRow(d, draftDetails(d, accounts, cards)), repeat: null, files: [] }, cards)
+    })
+    const added = plans.flatMap((p) => p.rows.map((row) => ({ ...past({}), ...row })))
+    const { accounts: changed } = listChanges(plans)
+    expect(finalBalance(nubank, txs, changed.get('nubank')!)).toBe(accountBalance(nubank, [...txs, ...added]).current)
+    expect(finalBalance(accounts[2], txs, changed.get('savings')!)).toBe(accountBalance(accounts[2], [...txs, ...added]).current)
   })
 })

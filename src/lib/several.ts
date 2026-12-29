@@ -1,11 +1,11 @@
-import { effectOn } from './balances'
+import { accountBalance, effectOn } from './balances'
 import { cardEffect } from './cards'
 import { today } from './dates'
 import type { Draft } from './draft'
 import { t } from './i18n'
 import { countsFrom, defaultPaidOn } from './paid'
 import type { Suggestion } from './suggest'
-import type { Account, Card, NewTransaction, Series } from './types'
+import type { Account, Card, NewTransaction, Series, Transaction } from './types'
 
 // "Add several": the lines of the list, and what adding them changes.
 
@@ -156,4 +156,9 @@ export function listChanges(plans: Plan[], on = today()) {
     moreBills: [...inInstallments].filter((key) => !shown.has(key)).length,
     unpaid: plans.filter((p) => !p.rows[0].paid).length,
   }
+}
+
+/** An account's balance once the list is added, given what `listChanges` says the list does to it. */
+export function finalBalance(account: Account, txs: Transaction[], change: number): number {
+  return accountBalance(account, txs).current + change
 }
